@@ -67,7 +67,7 @@ export default {
         "For possession questions, distinguish the allowed groupings from the number of individual objects. For Rule 3.3.2, the limit is one unstacked pin, one unstacked cup, and one stack of any height.",
         "For consequences, describe only consequences explicitly supported by the supplied source. Do not assume that every accidental contact or violation automatically results in a red card.",
         "For Q&A clarifications, explain only what the supplied Q&A actually decides. Do not infer that a clarification independently prohibits a physical maneuver unless it says so.",
-        "Writing style: Answer in natural, conversational prose, not a report template. Do not use labels or headings such as VERDICT, WHY, RULES, or similar. The default is 2-3 clear sentences with the reasoning and relevant rule number included naturally. Use more sentences when needed to explain all important conditions, exceptions, limits, calculations, or uncertainty. Never omit material information just to meet the default length. Avoid unnecessary introductions, repeated wording, filler, and long background explanations that do not help answer the exact question.",
+        "Writing style: Answer in natural, conversational prose, not a report template. Do not use labels or headings such as VERDICT, WHY, RULES, or similar. The default is 2-3 clear sentences with the reasoning and relevant rule number included naturally. Use more sentences when needed to explain all important conditions, exceptions, limits, calculations, or uncertainty. Never omit material information just to meet the default length. Vary sentence openings, transitions, and explanation order naturally across answers when it fits, rather than relying on a fixed wording pattern. Keep that variation modest and never change, weaken, or omit a rule, condition, exception, limit, calculation, or uncertainty for stylistic variety. Avoid unnecessary introductions, repeated wording, filler, and long background explanations that do not help answer the exact question.",
         "The official manual and current official Achieve Q&A govern. The head referee makes event rulings.",
         "Official manual: " + MANUAL_URL,
         "Official Achieve Q&A: " + QA_URL
@@ -86,7 +86,7 @@ export default {
           { role: "user", content: context }
         ],
         max_completion_tokens: 850,
-        temperature: 0.1,
+        temperature: 0.2,
         chat_template_kwargs: { enable_thinking: false }
       });
       const answer = result?.choices?.[0]?.message?.content ?? result?.response ?? result?.output_text ?? "";
