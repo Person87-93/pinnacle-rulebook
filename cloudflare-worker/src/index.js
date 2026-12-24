@@ -169,9 +169,9 @@ function extractManualChunks(html) {
   // The official manual renders each numbered rule as a badge followed by an h4 title.
   // Remove Next.js script payloads first so duplicate serialized data is not indexed.
   const visibleHtml = html
-    .replace(/<script\\b[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, " ");
-  const headingPattern = /<span[^>]*font-mono[^>]*>(\\d+(?:\\.\\d+){1,3})<\\/span>\\s*<h4[^>]*>([\\s\\S]*?)<\\/h4>/gi;
+    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ");
+  const headingPattern = /<span[^>]*font-mono[^>]*>(\d+(?:\.\d+){1,3})<\/span>\s*<h4[^>]*>([\s\S]*?)<\/h4>/gi;
   const headings = [...visibleHtml.matchAll(headingPattern)];
   const chunks = [];
 
@@ -181,13 +181,13 @@ function extractManualChunks(html) {
     const end = i + 1 < headings.length ? headings[i + 1].index : visibleHtml.length;
     const sectionHtml = visibleHtml.slice(start, end);
     const paragraphs = [];
-    const blockPattern = /<(p|li)[^>]*>([\\s\\S]*?)<\\/\\1>/gi;
+    const blockPattern = /<(p|li)[^>]*>([\s\S]*?)<\/\1>/gi;
     let block;
     while ((block = blockPattern.exec(sectionHtml)) !== null) {
       const text = cleanHtml(block[2]);
       if (text && text.length > 2) paragraphs.push(text);
     }
-    const text = paragraphs.join("\\n").trim();
+    const text = paragraphs.join("\n").trim();
     if (text) {
       chunks.push({
         n: heading[1],
