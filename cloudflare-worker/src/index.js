@@ -74,7 +74,21 @@ Official Q&A: https://games.recf.org/inspire/qc`
         const finishReason = result?.choices?.[0]?.finish_reason || "unknown";
         throw new Error("The model returned no text (finish reason: " + finishReason + ").");
       }
-      return Response.json({ answer, model: MODEL }, { headers: cors });
+
+      // Keep internal classification labels out of the user-facing chat even if
+      // the model ignores the instruction. Consequence questions should not be
+      // presented as a fresh legality verdict.
+      let cleanAnswer = answer.trim()
+        .replace(/^\s*(?:this is a )?(?:direct fact \/ rule question|legality \/ scenario question|explanation \/ comparison question)\.?\s*/i, "")
+        .trim();
+      const isConsequenceQuestion = /^(?:what happens|what would happen|what if|what are the consequences|what is the consequence)\b/i.test(question);
+      if (isConsequenceQuestion) {
+        cleanAnswer = cleanAnswer
+          .replace(/^\s*\*{0,2}verdict:\s*(?:legal|illegal|unclear)\*{0,2}\s*/i, "")
+          .replace(/^\s*\*{0,2}why:\s*/i, "")
+          .trim();
+      }
+      return Response.json({ answer: cleanAnswer, model: MODEL }, { headers: cors });
     } catch (error) {
       return Response.json({ error: "The rule assistant could not complete that request. " + String(error && (error.message || error)).slice(0, 240) }, { status: 500, headers: cors });
     }
