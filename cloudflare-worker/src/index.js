@@ -225,14 +225,14 @@ function organizeManualChunks(chunks) {
     // so paragraph splitting or context limits must never hide it.
     if (rule === "2.2.4") {
       const sourceText = String(chunk.text || "");
-      const accessoryMatch = sourceText.match(/Custom license plates,?\\s*license plate holders,?\\s*controller accessories,[\\s\\S]{0,900}?do not have to be designed or modified by student team members/i);
+      const accessoryMatch = sourceText.match(/Custom license plates,?\s*license plate holders,?\s*controller accessories,[\s\S]{0,900}?do not have to be designed or modified by student team members/i);
       if (accessoryMatch) {
         organized.push({
           ...chunk,
           mainSection,
           subsection: "Controller accessory exception",
           part: "controller-accessory-exception",
-          text: accessoryMatch[0].replace(/\\s+/g, " ").trim()
+          text: accessoryMatch[0].replace(/\s+/g, " ").trim()
         });
       }
     }
