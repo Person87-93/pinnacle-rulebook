@@ -379,6 +379,7 @@ function rankChunks(question, chunks, limit) {
   const stop = new Set(["the","and","for","that","with","what","when","where","does","can","could","would","should","our","your","robot","team","match","this","from","into","have","has","are","was","were","will","about","one","two","how","many","much","does","their","they","them","then","than","not"]);
   const terms = [...new Set(words.filter((w) => !stop.has(w)))];
   const explicitRule = question.match(/\b(\d+(?:\.\d+){1,3})\b/);
+  const asksControllerAccessories = /controller|scuff|external accessory|controller accessory/i.test(question);
   const ranked = chunks.map((chunk) => {
     const haystack = (chunk.n + " " + chunk.title + " " + (chunk.mainSection || "") + " " + (chunk.subsection || "") + " " + chunk.text).toLowerCase();
     let score = 0;
@@ -389,7 +390,6 @@ function rankChunks(question, chunks, limit) {
     // Retrieve the explicit Rule 2.2.4 exception whenever a question concerns
     // external controller accessories. This exception overrides the general
     // custom-plastic limit and student design/documentation requirements.
-    const asksControllerAccessories = /controller|scuff|external accessory|controller accessory/i.test(question);
     const chunkMentionsAccessoryException = /controller|accessor|scuff/i.test(
       chunk.title + " " + chunk.subsection + " " + chunk.text
     );
@@ -403,6 +403,21 @@ function rankChunks(question, chunks, limit) {
     if (chunk.n === "overview" && /overall|general|definition|what is/i.test(question)) score += 3;
     return { ...chunk, score };
   }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
+  // Reserve a slot for the exact Rule 2.2.4 controller-accessory exception.
+  // Do not rely on keyword scoring alone: other 2.2.4 chunks mention controllers
+  // in unrelated contexts and can otherwise crowd out this decisive exception.
+  if (asksControllerAccessories) {
+    const exception = ranked.find((c) =>
+      c.n === "2.2.4" &&
+      /controller accessories/i.test(c.text) &&
+      /do not count towards the custom plastic parts limit/i.test(c.text) &&
+      /do not have to be designed or modified by/i.test(c.text)
+    );
+    if (exception) {
+      const selected = [exception, ...ranked.filter((c) => c !== exception)].slice(0, limit);
+      return selected.map((c) => ({ ...c, text: c.text.slice(0, (explicitRule && c.n === explicitRule[1]) ? 5200 : 2200) }));
+    }
+  }
   return ranked.slice(0, limit).map((c) => ({ ...c, text: c.text.slice(0, (explicitRule && c.n === explicitRule[1]) ? 5200 : 2200) }));
 }
 
