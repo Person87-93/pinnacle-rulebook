@@ -30,9 +30,9 @@ export default {
         fetchCachedText(MANUAL_URL),
         fetchCachedText(QA_URL)
       ]);
-      const manualChunks = manualResult.ok ? [...extractManualChunks(manualResult.text), ...extractDefinitionChunks(manualResult.text)] : [];
+      const manualChunks = manualResult.ok ? organizeManualChunks([...extractManualChunks(manualResult.text), ...extractDefinitionChunks(manualResult.text)]) : [];
       const qaEntries = qaResult.ok ? extractQaEntries(qaResult.text) : [];
-      const retrievedManual = rankChunks(question, manualChunks, 8);
+      const retrievedManual = rankChunks(question, manualChunks, 12);
       const retrievedQa = rankChunks(question, qaEntries, 4);
       const fallback = fallbackRules.map((r) => ({
         n: String(r.n || "").slice(0, 30),
@@ -45,7 +45,7 @@ export default {
       }
 
       const manualText = retrievedManual.map((c) =>
-        "Manual " + c.n + (c.title ? " - " + c.title : "") + "\n" + c.text
+        "MAIN SECTION: " + (c.mainSection || "Uncategorized") + "\nSUBSECTION: " + (c.subsection || c.title || "General") + "\nMANUAL RULE " + c.n + (c.title ? " - " + c.title : "") + "\n" + c.text
       ).join("\n\n");
       const qaText = retrievedQa.map((c) =>
         "Official Achieve Q&A " + c.n + "\n" + c.text
@@ -113,7 +113,8 @@ export default {
           manual: manualResult.ok ? "live official manual" : "quick-reference fallback",
           manualVersion: manualResult.ok ? detectManualVersion(manualResult.text) : null,
           qa: qaEntries.length ? "live official Achieve Q&A" : "no answered Achieve Q&A entries exposed by live page",
-          retrievedRules: retrievedManual.map((c) => c.n),
+          retrievedRules: [...new Set(retrievedManual.map((c) => c.n))],
+          retrievedSections: retrievedManual.map((c) => ({ rule: c.n, mainSection: c.mainSection, subsection: c.subsection, excerpt: c.text.slice(0, 180) })),
           retrievedQa: retrievedQa.map((c) => c.n)
         }
       }, { headers: cors });
@@ -163,6 +164,79 @@ function cleanHtml(value) {
     .replace(/\\u003e/g, ">"))
     .replace(/\s+/g, " ")
     .trim();
+}
+
+
+function organizeManualChunks(chunks) {
+  const organized = [];
+  for (const chunk of chunks) {
+    const rule = String(chunk.n || "");
+    const top = rule.split(".")[0];
+    let mainSection = "Competition foundations";
+    let subsection = "Competition overview and policies";
+
+    if (top === "2") {
+      mainSection = "Robot design and construction";
+      subsection = rule.startsWith("2.1") ? "Robot design" :
+        rule.startsWith("2.2") ? "Robot build and inspection" :
+        rule.startsWith("2.3") ? "Robot code and programming" : "Robot requirements";
+    } else if (["3", "4", "5"].includes(top)) {
+      mainSection = "Match rules and gameplay";
+      subsection = top === "3" ? "Solo driving matches" :
+        top === "4" ? "Solo coding matches" : "Alliance matches";
+    } else if (["6", "7"].includes(top)) {
+      mainSection = "Judging and event operations";
+      subsection = top === "6" ? "Judging and awards" : "Event personnel and procedures";
+    } else if (top === "1") {
+      subsection = rule.startsWith("1.5") ? "Game objects and field zones" :
+        rule.startsWith("1.6") ? "Fouls and penalties" :
+        rule.startsWith("1.4") ? "Program policies, teams, and supervision" :
+        "Competition overview";
+    } else if (rule === "definition" || chunk.title === "Definition") {
+      mainSection = "Competition foundations";
+      subsection = "Official definitions";
+    }
+
+    // Keep the original rule number, but split long rules into independently
+    // retrievable paragraph-sized pieces so late exceptions are not truncated.
+    const paragraphs = String(chunk.text || "").split(/\\n+/).map((part) => part.trim()).filter(Boolean);
+    const pieces = [];
+    for (const paragraph of paragraphs) {
+      if (paragraph.length <= 2000) {
+        pieces.push(paragraph);
+      } else {
+        const sentences = paragraph.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [paragraph];
+        let current = "";
+        for (const sentence of sentences) {
+          if (current && (current.length + sentence.length > 1800)) {
+            pieces.push(current.trim());
+            current = "";
+          }
+          current += sentence;
+        }
+        if (current.trim()) pieces.push(current.trim());
+      }
+    }
+    if (!pieces.length) pieces.push(String(chunk.text || ""));
+    pieces.forEach((piece, index) => {
+      const lower = piece.toLowerCase();
+      let detail = subsection;
+      if (rule === "2.2.4") {
+        if (/pneumatic|pressure|cylinder|valve|compressor/.test(lower)) detail = "Pneumatics";
+        else if (/custom plastic|3d.print|flat.cut|12 custom|student.*document|controller accessor|basic spacer|adapter/.test(lower)) detail = "Custom plastic and listed exceptions";
+        else if (/robits|tetris|vex exp|structural|mechanical|fastening hardware|any source|compliant wheel|magnet/.test(lower)) detail = "Permitted structural and mechanical components";
+        else detail = "Other optional robot components";
+      }
+      organized.push({
+        ...chunk,
+        mainSection,
+        subsection: detail,
+        part: index + 1,
+        text: piece
+      });
+    });
+  }
+  return organized;
 }
 
 function extractManualChunks(html) {
@@ -294,7 +368,7 @@ function rankChunks(question, chunks, limit) {
     if (chunk.n === "overview" && /overall|general|definition|what is/i.test(question)) score += 3;
     return { ...chunk, score };
   }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
-  return ranked.slice(0, limit).map((c) => ({ ...c, text: c.text.slice(0, (explicitRule && c.n === explicitRule[1]) ? 5200 : 2600) }));
+  return ranked.slice(0, limit).map((c) => ({ ...c, text: c.text.slice(0, (explicitRule && c.n === explicitRule[1]) ? 5200 : 2200) }));
 }
 
 function detectManualVersion(html) {
