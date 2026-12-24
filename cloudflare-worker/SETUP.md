@@ -26,12 +26,13 @@ Do not enable a paid plan or paid model just to test this. Workers AI's Free pla
 4. Tap **Save connection**, then **Test connection**.
 5. Ask a test question, such as: "Can the robot carry one pin, one cup, and a stack at the same time?"
 
-The Worker URL is public and is not a secret. The website saves it only in that browser's local storage. The website sends the question and its quick-reference summaries as a fallback. The Worker retrieves the current official Achieve manual, uses a best-effort in-memory cache for up to one hour per warm Worker instance, extracts numbered rule sections, and sends the most relevant sections to the selected model. It also checks the official Achieve Q&A page. If that page has no answered entries, the Worker explicitly tells the model not to invent Q&A clarifications.
+The Worker URL is public and is not a secret. The website saves it only in that browser's local storage. The website sends the question and its quick-reference summaries as a fallback. The Worker retrieves the current official Achieve manual, uses a best-effort in-memory cache for up to one hour per warm Worker instance, and organizes the manual into four retrieval groups: Competition Foundations (manual section 1), Robot Design and Construction (section 2), Match Rules and Gameplay (sections 3-5), and Judging and Event Operations (sections 6-7). Each group is further divided into topic subsections while preserving the original rule numbers. Long rules are split into independently retrievable paragraph-sized pieces so exceptions near the end of a rule are not lost through truncation. The Worker returns retrieval diagnostics, and the Ask tab displays the rule sections and excerpts actually supplied to the model. It also checks the official Achieve Q&A page. If that page has no answered entries, the Worker explicitly tells the model not to invent Q&A clarifications.
 
 ## Current limitations
 
-- This first version uses the app's indexed rule summaries, not a complete searchable copy of every page of the official manual or every Q&A answer.
-- It is instructed to return **LEGAL**, **ILLEGAL**, or **UNCLEAR**, and to avoid inventing rule numbers. Still verify the official manual and current Q&A.
+- Manual retrieval is based on the live official manual, split into four main topic groups and smaller rule-level chunks. Retrieval diagnostics show which chunks were supplied, but a relevant section can still be missed by keyword ranking.
+- The official Q&A is checked live, but the page may have no answered entries or may not expose every item in a form the Worker can parse.
+- The model is instructed to avoid unsupported conclusions and invented rule numbers. Still verify the official manual and current Q&A.
 - The Worker is publicly reachable. CORS limits normal browser use to the GitHub Pages origin, but CORS is not authentication and does not prevent direct non-browser requests. Do not treat this prototype as a private service or rely on it for official rulings.
 - The AI feature requires an internet connection. The rest of Pinnacle Pocket remains usable offline.
 - If the Worker URL changes, update it in the Ask tab.
