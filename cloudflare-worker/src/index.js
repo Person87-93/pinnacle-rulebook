@@ -114,7 +114,7 @@ export default {
           manualVersion: manualResult.ok ? detectManualVersion(manualResult.text) : null,
           qa: qaEntries.length ? "live official Achieve Q&A" : "no answered Achieve Q&A entries exposed by live page",
           retrievedRules: [...new Set(retrievedManual.map((c) => c.n))],
-          retrievedSections: retrievedManual.map((c) => ({ rule: c.n, mainSection: c.mainSection, subsection: c.subsection, excerpt: c.text.slice(0, 180) })),
+          retrievedSections: retrievedManual.map((c) => ({ rule: c.n, mainSection: c.mainSection, subsection: c.subsection, excerpt: c.text.slice(0, 600) })),
           retrievedQa: retrievedQa.map((c) => c.n)
         }
       }, { headers: cors });
@@ -386,6 +386,13 @@ function rankChunks(question, chunks, limit) {
       if (haystack.includes(term)) score += term.length >= 7 ? 3 : 2;
     }
     if (explicitRule && chunk.n === explicitRule[1]) score += 100;
+    // Retrieve the explicit Rule 2.2.4 exception whenever a question concerns
+    // external controller accessories. This exception overrides the general
+    // custom-plastic limit and student design/documentation requirements.
+    const asksControllerAccessories = /controller|scuff|external accessory|controller accessory/i.test(question);
+    if (asksControllerAccessories && chunk.n === "2.2.4" && /controller accessories/i.test(chunk.text)) score += 180;
+    if (asksControllerAccessories && chunk.n === "2.2.2") score += 70;
+
     // Keep the custom-plastic rule in context for 3D-printing and assembly questions.
     if (chunk.n === "2.2.4" && /custom|plastic|3d|printed|component|piece|assembly|assembled/i.test(question)) score += 40;
     if (chunk.n === "overview" && /overall|general|definition|what is/i.test(question)) score += 3;
