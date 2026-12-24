@@ -278,7 +278,7 @@ function extractManualChunks(html) {
     const end = i + 1 < headings.length ? headings[i + 1].index : visibleHtml.length;
     const sectionHtml = visibleHtml.slice(start, end);
     const paragraphs = [];
-    const blockPattern = /<(p|li)[^>]*>([\s\S]*?)<\/\1>/gi;
+    const blockPattern = /<(p|li|td)[^>]*>([\s\S]*?)<\/\1>/gi;
     let block;
     while ((block = blockPattern.exec(sectionHtml)) !== null) {
       const text = cleanHtml(block[2]);
