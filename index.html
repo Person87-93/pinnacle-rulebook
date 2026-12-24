@@ -141,7 +141,7 @@ async function runAsk(testOnly=false){
   if(typeof data.answer!=="string")throw new Error("Worker response did not include an answer.");
   if(testOnly){askStatus.textContent="connected successfully";addChat("bot",data.answer)}
   else{
-   const sections=Array.isArray(data.retrievedSections)?data.retrievedSections:[];
+   const sections=Array.isArray(data.sources?.retrievedSections)?data.sources.retrievedSections:[];
    const uniqueSources=[...new Map(sections.map(s=>[String(s.rule)+"|"+String(s.subsection),s])).values()].slice(0,8);
    const sourceNote=uniqueSources.length
     ?"\n\nretrieval check (manual context supplied to AI):\\n"+uniqueSources.map(s=>"• "+(s.mainSection||"rulebook")+" / "+(s.subsection||"general")+" / rule "+s.rule+(s.excerpt?"\\n  "+s.excerpt:"")).join("\n")
