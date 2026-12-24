@@ -166,35 +166,37 @@ function cleanHtml(value) {
 }
 
 function extractManualChunks(html) {
-  const blocks = [];
-  const pattern = /<(h[1-6]|p|li|td|th)[^>]*>([\s\S]*?)<\/\1>/gi;
-  let match;
-  while ((match = pattern.exec(html)) !== null) {
-    const text = cleanHtml(match[2]);
-    if (text && text.length > 2) blocks.push({ tag: match[1].toLowerCase(), text });
-  }
-
+  // The official manual renders each numbered rule as a badge followed by an h4 title.
+  // Remove Next.js script payloads first so duplicate serialized data is not indexed.
+  const visibleHtml = html
+    .replace(/<script\\b[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, " ");
+  const headingPattern = /<span[^>]*font-mono[^>]*>(\\d+(?:\\.\\d+){1,3})<\\/span>\\s*<h4[^>]*>([\\s\\S]*?)<\\/h4>/gi;
+  const headings = [...visibleHtml.matchAll(headingPattern)];
   const chunks = [];
-  let current = { n: "overview", title: "Manual overview", text: "" };
-  const flush = () => {
-    if (current.text.trim()) chunks.push({ ...current, text: current.text.trim().slice(0, 6500) });
-  };
 
-  for (const block of blocks) {
-    const ruleMatch = block.text.match(/^(\d+(?:\.\d+){1,3})$/);
-    if (ruleMatch) {
-      flush();
-      current = { n: ruleMatch[1], title: "", text: "" };
-      continue;
+  for (let i = 0; i < headings.length; i++) {
+    const heading = headings[i];
+    const start = heading.index + heading[0].length;
+    const end = i + 1 < headings.length ? headings[i + 1].index : visibleHtml.length;
+    const sectionHtml = visibleHtml.slice(start, end);
+    const paragraphs = [];
+    const blockPattern = /<(p|li)[^>]*>([\\s\\S]*?)<\\/\\1>/gi;
+    let block;
+    while ((block = blockPattern.exec(sectionHtml)) !== null) {
+      const text = cleanHtml(block[2]);
+      if (text && text.length > 2) paragraphs.push(text);
     }
-    if (!current.title && /^h[1-6]$/.test(block.tag)) {
-      current.title = block.text;
-      continue;
+    const text = paragraphs.join("\\n").trim();
+    if (text) {
+      chunks.push({
+        n: heading[1],
+        title: cleanHtml(heading[2]),
+        text: text.slice(0, 6500)
+      });
     }
-    current.text += (current.text ? "\n" : "") + block.text;
   }
-  flush();
-  return chunks.filter((c) => c.text.length > 20);
+  return chunks;
 }
 
 function extractQaEntries(html) {
@@ -213,7 +215,7 @@ function extractQaEntries(html) {
 }
 
 function rankChunks(question, chunks, limit) {
-  const words = question.toLowerCase().match(/[a-z0-9.]{2,}/g) || [];
+  const words = question.toLowerCase().match(/[a-z0-9.]{3,}/g) || [];
   const stop = new Set(["the","and","for","that","with","what","when","where","does","can","could","would","should","our","your","robot","team","match","this","from","into","have","has","are","was","were","will","about","one","two","how","many","much","does","their","they","them","then","than","not"]);
   const terms = [...new Set(words.filter((w) => !stop.has(w)))];
   const explicitRule = question.match(/\b(\d+(?:\.\d+){1,3})\b/);
@@ -227,7 +229,7 @@ function rankChunks(question, chunks, limit) {
     if (chunk.n === "overview" && /overall|general|definition|what is/i.test(question)) score += 3;
     return { ...chunk, score };
   }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
-  return ranked.slice(0, limit).map((c) => ({ ...c, text: c.text.slice(0, 2600) }));
+  return ranked.slice(0, limit).map((c) => ({ ...c, text: c.text.slice(0, (explicitRule && c.n === explicitRule[1]) ? 5200 : 2600) }));
 }
 
 function detectManualVersion(html) {
