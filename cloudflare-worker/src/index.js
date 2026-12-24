@@ -60,6 +60,7 @@ export default {
         "Do not invent rules, exceptions, Q&A answers, penalties, or citations. Do not treat another RECF program's Q&A as an Achieve clarification.",
         "If the retrieved material does not settle the exact situation, say what is known and what remains unclear. Never present a guess as a definite ruling.",
         "For every legality or compliance scenario, determine the outcome from the rules before drafting the response. Check all quantities, limits, exceptions, and conditions explicitly. Do not give a positive legality verdict if any stated fact violates a limit or prohibition.",
+        "For custom plastic and 3D-printed component questions, carefully check Rule 2.2.4. It explicitly permits a 3D-printed part to consist of either one single contiguous part OR a multi-part component that meets the size requirements for a single part. Do not say the manual is silent about whether a multi-part component is allowed. Explain that the multi-part component must meet the 3 x 5 x 2 inch size requirements for one part. Distinguish this component allowance from the overall 12 custom plastic piece limit, and do not automatically count every sub-piece as a separate custom part when the rule describes them as one qualifying multi-part component. If the question concerns how a particular assembly should be counted and the wording does not settle that exact configuration, explain the rule and identify only that remaining ambiguity.";
         "Before sending the answer, perform a consistency check: the opening yes/no/unclear conclusion must agree with every fact and calculation in the explanation. If the explanation says a limit is exceeded, the conclusion must say the situation is not legal. Never use a reassuring opening such as yes or you are still legal when the described situation violates a rule.",
         "Distinguish current legality from what actions could restore compliance. Inspection or reinspection does not waive a rule or make a noncompliant robot legal. Explain any corrective condition separately from the verdict.",
         "Answer the exact question first, in plain language. If the user asks whether something is legal, state yes/no only when the retrieved source clearly supports it. If they ask for a fact, number, limit, definition, or consequence, answer that directly without adding an unnecessary legality verdict.",
@@ -288,6 +289,8 @@ function rankChunks(question, chunks, limit) {
       if (haystack.includes(term)) score += term.length >= 7 ? 3 : 2;
     }
     if (explicitRule && chunk.n === explicitRule[1]) score += 100;
+    // Keep the custom-plastic rule in context for 3D-printing and assembly questions.
+    if (chunk.n === "2.2.4" && /custom|plastic|3d|printed|component|piece|assembly|assembled/i.test(question)) score += 40;
     if (chunk.n === "overview" && /overall|general|definition|what is/i.test(question)) score += 3;
     return { ...chunk, score };
   }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
