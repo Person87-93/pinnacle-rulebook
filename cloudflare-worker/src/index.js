@@ -175,7 +175,10 @@ function organizeManualChunks(chunks) {
     let mainSection = "Competition foundations";
     let subsection = "Competition overview and policies";
 
-    if (top === "2") {
+    if (chunk.title === "Definition" || rule === "definition") {
+      mainSection = "Competition foundations";
+      subsection = "Official definitions";
+    } else if (top === "2") {
       mainSection = "Robot design and construction";
       subsection = rule.startsWith("2.1") ? "Robot design" :
         rule.startsWith("2.2") ? "Robot build and inspection" :
@@ -192,9 +195,6 @@ function organizeManualChunks(chunks) {
         rule.startsWith("1.6") ? "Fouls and penalties" :
         rule.startsWith("1.4") ? "Program policies, teams, and supervision" :
         "Competition overview";
-    } else if (rule === "definition" || chunk.title === "Definition") {
-      mainSection = "Competition foundations";
-      subsection = "Official definitions";
     }
 
     // Keep the original rule number, but split long rules into independently
