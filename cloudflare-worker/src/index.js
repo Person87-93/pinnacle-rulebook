@@ -220,9 +220,26 @@ function organizeManualChunks(chunks) {
         rule.startsWith("1.6") ? "Fouls and penalties" : "Competition foundations";
     }
 
+    // Preserve the controller-accessory exception as its own retrieval unit.
+    // The official manual places this exception late in a long Rule 2.2.4 block,
+    // so paragraph splitting or context limits must never hide it.
+    if (rule === "2.2.4") {
+      const sourceText = String(chunk.text || "");
+      const accessoryMatch = sourceText.match(/Custom license plates,?\\s*license plate holders,?\\s*controller accessories,[\\s\\S]{0,900}?do not have to be designed or modified by student team members/i);
+      if (accessoryMatch) {
+        organized.push({
+          ...chunk,
+          mainSection,
+          subsection: "Controller accessory exception",
+          part: "controller-accessory-exception",
+          text: accessoryMatch[0].replace(/\\s+/g, " ").trim()
+        });
+      }
+    }
+
     // Keep the original rule number, but split long rules into independently
     // retrievable paragraph-sized pieces so late exceptions are not truncated.
-    const paragraphs = String(chunk.text || "").split(/\n+/).map((part) => part.trim()).filter(Boolean);
+    const paragraphs = String(chunk.text || "").split(/\\n+/).map((part) => part.trim()).filter(Boolean);
     const pieces = [];
     for (const paragraph of paragraphs) {
       if (paragraph.length <= 2000) {
