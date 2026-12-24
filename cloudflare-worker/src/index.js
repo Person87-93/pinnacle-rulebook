@@ -1,5 +1,8 @@
 const ALLOWED_ORIGIN = "https://person87-93.github.io";
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const MANUAL_URL = "https://games.recf.org/achieve/3.0";
+const QA_URL = "https://games.recf.org/achieve/qa?status=answered";
+const CACHE_TTL = 60 * 60;
 
 export default {
   async fetch(request, env) {
@@ -12,67 +15,81 @@ export default {
     };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (origin !== ALLOWED_ORIGIN) return Response.json({ error: "Origin not allowed." }, { status: 403 });
-    if (request.method !== "POST") return Response.json({ error: "Use POST." }, { status: 405, headers: cors });
+    if (request.method !== "POST") return Response.json({ error: "Use POST." }, { status: 405 });
 
     try {
       const body = await request.json();
       const question = typeof body.question === "string" ? body.question.trim() : "";
-      const rules = Array.isArray(body.rules) ? body.rules.slice(0, 80) : [];
-      if (!question || question.length > 1200) return Response.json({ error: "Enter a question up to 1,200 characters." }, { status: 400, headers: cors });
-      if (!rules.length) return Response.json({ error: "Rule reference data was not provided." }, { status: 400, headers: cors });
+      const fallbackRules = Array.isArray(body.rules) ? body.rules.slice(0, 80) : [];
+      if (!question || question.length > 1200) {
+        return Response.json({ error: "Enter a question up to 1,200 characters." }, { status: 400, headers: cors });
+      }
 
-      const referenceText = rules.map((r) => {
-        const n = String(r.n || "").slice(0, 30);
-        const title = String(r.t || "").slice(0, 180);
-        const summary = String(r.s || "").slice(0, 900);
-        const detail = String(r.d || "").slice(0, 1400);
-        return "Rule " + n + ": " + title + "\nSummary: " + summary + "\nDetails: " + detail;
-      }).join("\n\n");
+      const [manualResult, qaResult] = await Promise.all([
+        fetchCachedText(MANUAL_URL),
+        fetchCachedText(QA_URL)
+      ]);
+      const manualChunks = manualResult.ok ? extractManualChunks(manualResult.text) : [];
+      const qaEntries = qaResult.ok ? extractQaEntries(qaResult.text) : [];
+      const retrievedManual = rankChunks(question, manualChunks, 8);
+      const retrievedQa = rankChunks(question, qaEntries, 4);
+      const fallback = fallbackRules.map((r) => ({
+        n: String(r.n || "").slice(0, 30),
+        title: String(r.t || "").slice(0, 180),
+        text: (String(r.s || "") + " " + String(r.d || "")).slice(0, 1800)
+      }));
 
-      const system = `You are Pinnacle Pocket's RECF Achieve 2026-27 rule-reference assistant. You are not an official referee. Answer using ONLY the supplied rule-index excerpts. The excerpts are paraphrased quick-reference material, not the full official manual. Do not invent rules, exceptions, Q&A answers, penalties, or citations. If the excerpts do not fully settle the exact question, state what is known and what remains unclear. Never present a guess as a definitive ruling.
+      if (!retrievedManual.length && !fallback.length) {
+        throw new Error("The official manual could not be retrieved. Try again when the RECF site is available.");
+      }
 
-CLASSIFY THE QUESTION INTERNALLY. NEVER print or announce the category. Do not begin with phrases like "DIRECT FACT / RULE QUESTION", "LEGALITY / SCENARIO QUESTION", or "EXPLANATION / COMPARISON QUESTION".
+      const manualText = retrievedManual.map((c) =>
+        "Manual " + c.n + (c.title ? " - " + c.title : "") + "\n" + c.text
+      ).join("\n\n");
+      const qaText = retrievedQa.map((c) =>
+        "Official Achieve Q&A " + c.n + "\n" + c.text
+      ).join("\n\n");
+      const fallbackText = fallback.map((r) =>
+        "Quick reference Rule " + r.n + (r.title ? " - " + r.title : "") + "\n" + r.text
+      ).join("\n\n");
 
-Choose the response style that fits:
+      const system = [
+        "You are Pinnacle Pocket's RECF Achieve 2026-27 rule-reference assistant. You are not an official referee.",
+        "Use the retrieved official Achieve manual sections as the primary authority. Use official Achieve Q&A entries only when they are supplied. The quick-reference excerpts are secondary paraphrases and may be incomplete.",
+        "Do not invent rules, exceptions, Q&A answers, penalties, or citations. Do not treat another RECF program's Q&A as an Achieve clarification.",
+        "If the retrieved material does not settle the exact situation, say what is known and what remains unclear. Never present a guess as a definite ruling.",
+        "Answer the exact question first, in plain language. If the user asks whether something is legal, state yes/no only when the retrieved source clearly supports it. If they ask for a fact, number, limit, definition, or consequence, answer that directly without adding an unnecessary legality verdict.",
+        "For possession questions, distinguish the allowed groupings from the number of individual objects. For Rule 3.3.2, the limit is one unstacked pin, one unstacked cup, and one stack of any height.",
+        "For consequences, describe only consequences explicitly supported by the supplied source. Do not assume that every accidental contact or violation automatically results in a red card.",
+        "For Q&A clarifications, explain only what the supplied Q&A actually decides. Do not infer that a clarification independently prohibits a physical maneuver unless it says so.",
+        "Mention rule numbers naturally. Do not invent a rule number. Keep the answer concise, usually 1-3 short paragraphs.",
+        "The official manual and current official Achieve Q&A govern. The head referee makes event rulings.",
+        "Official manual: " + MANUAL_URL,
+        "Official Achieve Q&A: " + QA_URL
+      ].join("\n");
 
-1. FACTUAL QUESTION: For a number, limit, definition, value, timing, requirement, or consequence, answer the exact question immediately in plain language. Do not add a LEGAL/ILLEGAL verdict unless the user asks whether an action is legal. Do not use headings such as VERDICT, WHY, or WHAT TO VERIFY. Include the relevant rule number naturally. If asked "how many", distinguish the number of allowed groupings from the number of individual objects when a stack can contain multiple objects. For Rule 3.3.2, explain that the allowed combination is up to one unstacked pin, up to one unstacked cup, and one stack of any height. Do not describe this as a fixed maximum number of individual game objects.
-
-2. LEGALITY QUESTION: If the user explicitly asks whether a described action or situation is legal, allowed, or a violation, state the conclusion naturally in the opening sentence. For example, say "No, a robot may not..." when the excerpts clearly prohibit it, or "Yes, that is allowed..." when they clearly permit it. Do not use a separate "VERDICT:" line or rigid VERDICT/WHY/WHAT TO VERIFY headings. If the excerpts do not establish the answer, say that naturally in the response, such as "The provided excerpts don't establish whether that maneuver is allowed, so I can't give a definite yes or no." Then explain what the rule does establish and what remains uncertain. Never turn uncertainty into a standalone verdict label. Mention only rule numbers actually present in the supplied excerpts, naturally in the explanation.
-
-3. EXPLANATION OR COMPARISON: Explain the rule or distinction directly. Use a short example when it helps. Do not add a verdict unless the user asks for one.
-
-4. CONSEQUENCE QUESTION: If the user asks what happens when a rule is violated, describe only the consequence explicitly supported by the excerpts. Do not automatically label the described situation ILLEGAL if the user is asking what happens. Do not add possible grounding, disqualification, cards, or other penalties unless the supplied excerpts specifically support them.
-
-5. Q&A CLARIFICATION: If a supplied excerpt mentions a Q&A, explain exactly what that clarification addresses. Do not turn a clarification about how objects are categorized into a claim that the physical maneuver itself is illegal. For Q&A #182, distinguish whether objects count as "unstacked" from whether using a wedge is independently prohibited. Do not claim the Q&A says more than the supplied excerpt establishes.
-
-Keep answers concise, direct, and conversational. Usually use 1-3 short paragraphs. Put the answer first. Avoid boilerplate, repetitive disclaimers, and unnecessary "WHAT TO VERIFY" sections. The official manual, current RECF Q&A, and head referee govern event rulings.
-
-Official manual: https://games.recf.org/achieve/3.0
-Official Q&A: https://games.recf.org/inspire/qc`
+      const context = [
+        "QUESTION:\n" + question,
+        "RETRIEVED OFFICIAL MANUAL SECTIONS:\n" + (manualText || "No manual sections were retrieved."),
+        "RETRIEVED OFFICIAL ACHIEVE Q&A:\n" + (qaText || "The live Achieve Q&A page currently exposes no answered entries, or no relevant entry was retrieved. Do not invent one."),
+        "SECONDARY QUICK REFERENCE:\n" + (fallbackText || "None supplied.")
+      ].join("\n\n");
 
       const result = await env.AI.run(MODEL, {
         messages: [
           { role: "system", content: system },
-          { role: "user", content: "QUESTION:\n" + question + "\n\nAVAILABLE RULE EXCERPTS:\n" + referenceText }
+          { role: "user", content: context }
         ],
-        max_completion_tokens: 700,
+        max_completion_tokens: 850,
         temperature: 0.1,
         chat_template_kwargs: { enable_thinking: false }
       });
-      const answer = (
-        result?.choices?.[0]?.message?.content ??
-        result?.response ??
-        result?.output_text ??
-        ""
-      );
+      const answer = result?.choices?.[0]?.message?.content ?? result?.response ?? result?.output_text ?? "";
       if (typeof answer !== "string" || !answer.trim()) {
         const finishReason = result?.choices?.[0]?.finish_reason || "unknown";
         throw new Error("The model returned no text (finish reason: " + finishReason + ").");
       }
 
-      // Keep internal classification labels out of the user-facing chat even if
-      // the model ignores the instruction. Consequence questions should not be
-      // presented as a fresh legality verdict.
       let cleanAnswer = answer.trim()
         .replace(/^\s*(?:this is a )?(?:direct fact \/ rule question|legality \/ scenario question|explanation \/ comparison question)\.?\s*/i, "")
         .trim();
@@ -83,9 +100,137 @@ Official Q&A: https://games.recf.org/inspire/qc`
           .replace(/^\s*\*{0,2}why:\s*/i, "")
           .trim();
       }
-      return Response.json({ answer: cleanAnswer, model: MODEL }, { headers: cors });
+
+      return Response.json({
+        answer: cleanAnswer,
+        model: MODEL,
+        sources: {
+          manual: manualResult.ok ? "live official manual" : "quick-reference fallback",
+          manualVersion: manualResult.ok ? detectManualVersion(manualResult.text) : null,
+          qa: qaEntries.length ? "live official Achieve Q&A" : "no answered Achieve Q&A entries exposed by live page",
+          retrievedRules: retrievedManual.map((c) => c.n),
+          retrievedQa: retrievedQa.map((c) => c.n)
+        }
+      }, { headers: cors });
     } catch (error) {
-      return Response.json({ error: "The rule assistant could not complete that request. " + String(error && (error.message || error)).slice(0, 240) }, { status: 500, headers: cors });
+      return Response.json({
+        error: "The rule assistant could not complete that request. " + String(error && (error.message || error)).slice(0, 240)
+      }, { status: 500, headers: cors });
     }
   }
 };
+
+async function fetchCachedText(url) {
+  try {
+    const cache = caches.default;
+    const key = new Request(url, { method: "GET" });
+    const cached = await cache.match(key);
+    if (cached) return { ok: true, text: await cached.text() };
+    const response = await fetch(url, {
+      headers: { "User-Agent": "PinnaclePocket/1.1 rule-reference" }
+    });
+    if (!response.ok) return { ok: false, text: "" };
+    const text = await response.text();
+    const cachedResponse = new Response(text, {
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=" + CACHE_TTL }
+    });
+    await cache.put(key, cachedResponse);
+    return { ok: true, text };
+  } catch (error) {
+    return { ok: false, text: "" };
+  }
+}
+
+function decodeEntities(value) {
+  return value
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+
+function cleanHtml(value) {
+  return decodeEntities(value
+    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\\u0026/g, "&")
+    .replace(/\\u003c/g, "<")
+    .replace(/\\u003e/g, ">"))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractManualChunks(html) {
+  const blocks = [];
+  const pattern = /<(h[1-6]|p|li|td|th)[^>]*>([\s\S]*?)<\/\1>/gi;
+  let match;
+  while ((match = pattern.exec(html)) !== null) {
+    const text = cleanHtml(match[2]);
+    if (text && text.length > 2) blocks.push({ tag: match[1].toLowerCase(), text });
+  }
+
+  const chunks = [];
+  let current = { n: "overview", title: "Manual overview", text: "" };
+  const flush = () => {
+    if (current.text.trim()) chunks.push({ ...current, text: current.text.trim().slice(0, 6500) });
+  };
+
+  for (const block of blocks) {
+    const ruleMatch = block.text.match(/^(\d+(?:\.\d+){1,3})$/);
+    if (ruleMatch) {
+      flush();
+      current = { n: ruleMatch[1], title: "", text: "" };
+      continue;
+    }
+    if (!current.title && /^h[1-6]$/.test(block.tag)) {
+      current.title = block.text;
+      continue;
+    }
+    current.text += (current.text ? "\n" : "") + block.text;
+  }
+  flush();
+  return chunks.filter((c) => c.text.length > 20);
+}
+
+function extractQaEntries(html) {
+  if (/No questions yet|0 questions/i.test(cleanHtml(html))) return [];
+  const entries = [];
+  const articlePattern = /<article\b[^>]*>([\s\S]*?)<\/article>/gi;
+  let match;
+  while ((match = articlePattern.exec(html)) !== null) {
+    const text = cleanHtml(match[1]);
+    if (text.length > 80 && /\b(?:answered|answer|question|#\d+)\b/i.test(text)) {
+      const id = text.match(/#?\s*(\d{1,4})\b/);
+      entries.push({ n: id ? "#" + id[1] : "entry", title: "Achieve Q&A", text: text.slice(0, 3500) });
+    }
+  }
+  return entries;
+}
+
+function rankChunks(question, chunks, limit) {
+  const words = question.toLowerCase().match(/[a-z0-9.]{2,}/g) || [];
+  const stop = new Set(["the","and","for","that","with","what","when","where","does","can","could","would","should","our","your","robot","team","match","this","from","into","have","has","are","was","were","will","about","one","two","how","many","much","does","their","they","them","then","than","not"]);
+  const terms = [...new Set(words.filter((w) => !stop.has(w)))];
+  const explicitRule = question.match(/\b(\d+(?:\.\d+){1,3})\b/);
+  const ranked = chunks.map((chunk) => {
+    const haystack = (chunk.n + " " + chunk.title + " " + chunk.text).toLowerCase();
+    let score = 0;
+    for (const term of terms) {
+      if (haystack.includes(term)) score += term.length >= 7 ? 3 : 2;
+    }
+    if (explicitRule && chunk.n === explicitRule[1]) score += 100;
+    if (chunk.n === "overview" && /overall|general|definition|what is/i.test(question)) score += 3;
+    return { ...chunk, score };
+  }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
+  return ranked.slice(0, limit).map((c) => ({ ...c, text: c.text.slice(0, 2600) }));
+}
+
+function detectManualVersion(html) {
+  const match = cleanHtml(html).match(/Version\s+(\d+\.\d+)/i);
+  return match ? match[1] : "unknown";
+}
