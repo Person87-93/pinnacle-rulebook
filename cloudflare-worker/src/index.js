@@ -357,7 +357,7 @@ function rankChunks(question, chunks, limit) {
   const terms = [...new Set(words.filter((w) => !stop.has(w)))];
   const explicitRule = question.match(/\b(\d+(?:\.\d+){1,3})\b/);
   const ranked = chunks.map((chunk) => {
-    const haystack = (chunk.n + " " + chunk.title + " " + chunk.text).toLowerCase();
+    const haystack = (chunk.n + " " + chunk.title + " " + (chunk.mainSection || "") + " " + (chunk.subsection || "") + " " + chunk.text).toLowerCase();
     let score = 0;
     for (const term of terms) {
       if (haystack.includes(term)) score += term.length >= 7 ? 3 : 2;
