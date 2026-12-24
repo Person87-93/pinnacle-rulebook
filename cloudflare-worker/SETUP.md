@@ -26,7 +26,7 @@ Do not enable a paid plan or paid model just to test this. Workers AI's Free pla
 4. Tap **Save connection**, then **Test connection**.
 5. Ask a test question, such as: "Can the robot carry one pin, one cup, and a stack at the same time?"
 
-The Worker URL is public and is not a secret. The website saves it only in that browser's local storage. The website sends the question and its quick-reference summaries as a fallback. The Worker retrieves the current official Achieve manual, caches it for up to one hour, extracts numbered rule sections, and sends the most relevant sections to the selected model. It also checks the official Achieve Q&A page. If that page has no answered entries, the Worker explicitly tells the model not to invent Q&A clarifications.
+The Worker URL is public and is not a secret. The website saves it only in that browser's local storage. The website sends the question and its quick-reference summaries as a fallback. The Worker retrieves the current official Achieve manual, uses a best-effort in-memory cache for up to one hour per warm Worker instance, extracts numbered rule sections, and sends the most relevant sections to the selected model. It also checks the official Achieve Q&A page. If that page has no answered entries, the Worker explicitly tells the model not to invent Q&A clarifications.
 
 ## Current limitations
 
