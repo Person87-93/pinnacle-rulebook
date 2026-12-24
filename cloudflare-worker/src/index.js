@@ -180,21 +180,44 @@ function organizeManualChunks(chunks) {
       subsection = "Official definitions";
     } else if (top === "2") {
       mainSection = "Robot design and construction";
-      subsection = rule.startsWith("2.1") ? "Robot design" :
-        rule.startsWith("2.2") ? "Robot build and inspection" :
+      subsection = rule.startsWith("2.1") ? "Robot design and student-centered work" :
+        rule === "2.2.1" ? "Robot size, safety, and inspection" :
+        rule === "2.2.2" ? "Part modification and controller accessories" :
+        rule === "2.2.3" ? "Required components and license plates" :
+        rule === "2.2.4" ? "Optional components and custom plastic" :
+        rule === "2.2.5" ? "Disallowed components" :
         rule.startsWith("2.3") ? "Robot code and programming" : "Robot requirements";
     } else if (["3", "4", "5"].includes(top)) {
       mainSection = "Match rules and gameplay";
-      subsection = top === "3" ? "Solo driving matches" :
-        top === "4" ? "Solo coding matches" : "Alliance matches";
+      subsection = top === "3" ?
+        (rule.startsWith("3.1") ? "Solo scoring" :
+         rule.startsWith("3.2") ? "Solo starting positions" :
+         rule.startsWith("3.3") ? "Solo match play" :
+         rule.startsWith("3.4") ? "Solo troubleshooting and match issues" :
+         rule.startsWith("3.5") ? "Solo rankings and tiebreakers" : "Solo driving matches") :
+        top === "4" ? "Solo coding match rules" :
+        (rule.startsWith("5.1") ? "Alliance scoring" :
+         rule.startsWith("5.2") ? "Alliance starting positions and match changes" :
+         rule.startsWith("5.3") ? "Additional alliance match rules" :
+         rule.startsWith("5.4") ? "Alliance troubleshooting and match issues" :
+         rule.startsWith("5.5") ? "Alliance ranking points" : "Alliance matches");
     } else if (["6", "7"].includes(top)) {
       mainSection = "Judging and event operations";
-      subsection = top === "6" ? "Judging and awards" : "Event personnel and procedures";
+      subsection = top === "6" ?
+        (rule.startsWith("6.1") ? "Engineering notebooks" :
+         rule.startsWith("6.2") ? "Team interviews" :
+         rule.startsWith("6.3") ? "Award deliberation" : "Judging and awards") :
+        (rule.startsWith("7.1") ? "Event personnel" :
+         rule.startsWith("7.2") ? "Event processes" :
+         rule.startsWith("7.3") ? "Field parameters" :
+         rule.startsWith("7.4") ? "Match parameters" : "Event operations");
     } else if (top === "1") {
-      subsection = rule.startsWith("1.5") ? "Game objects and field zones" :
-        rule.startsWith("1.6") ? "Fouls and penalties" :
+      subsection = rule.startsWith("1.1") ? "Competition overview" :
+        rule.startsWith("1.2") ? "Pinnacle game overview" :
+        rule.startsWith("1.3") ? "Competition challenges" :
         rule.startsWith("1.4") ? "Program policies, teams, and supervision" :
-        "Competition overview";
+        rule.startsWith("1.5") ? "Game objects and field zones" :
+        rule.startsWith("1.6") ? "Fouls and penalties" : "Competition foundations";
     }
 
     // Keep the original rule number, but split long rules into independently
