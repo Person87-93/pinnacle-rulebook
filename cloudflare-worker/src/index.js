@@ -199,7 +199,7 @@ function organizeManualChunks(chunks) {
 
     // Keep the original rule number, but split long rules into independently
     // retrievable paragraph-sized pieces so late exceptions are not truncated.
-    const paragraphs = String(chunk.text || "").split(/\\n+/).map((part) => part.trim()).filter(Boolean);
+    const paragraphs = String(chunk.text || "").split(/\n+/).map((part) => part.trim()).filter(Boolean);
     const pieces = [];
     for (const paragraph of paragraphs) {
       if (paragraph.length <= 2000) {
