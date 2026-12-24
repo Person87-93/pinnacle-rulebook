@@ -1,5 +1,5 @@
 const ALLOWED_ORIGIN = "https://person87-93.github.io";
-const MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 export default {
   async fetch(request, env) {
@@ -36,7 +36,7 @@ export default {
           { role: "system", content: system },
           { role: "user", content: "QUESTION:\n" + question + "\n\nAVAILABLE RULE EXCERPTS:\n" + referenceText }
         ],
-        max_tokens: 700,
+        max_completion_tokens: 700,
         temperature: 0.1
       });
       const answer = result && (result.response || result.output_text) || "";
