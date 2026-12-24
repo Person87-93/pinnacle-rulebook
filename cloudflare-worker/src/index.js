@@ -114,7 +114,7 @@ export default {
           manualVersion: manualResult.ok ? detectManualVersion(manualResult.text) : null,
           qa: qaEntries.length ? "live official Achieve Q&A" : "no answered Achieve Q&A entries exposed by live page",
           retrievedRules: [...new Set(retrievedManual.map((c) => c.n))],
-          retrievedSections: retrievedManual.map((c) => ({ rule: c.n, mainSection: c.mainSection, subsection: c.subsection, excerpt: c.text.slice(0, 600) })),
+          retrievedSections: retrievedManual.map((c) => ({ rule: c.n, mainSection: c.mainSection, subsection: c.subsection, excerpt: c.text.slice(0, 2200) })),
           retrievedQa: retrievedQa.map((c) => c.n)
         }
       }, { headers: cors });
