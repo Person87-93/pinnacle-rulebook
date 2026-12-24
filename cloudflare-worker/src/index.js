@@ -390,7 +390,12 @@ function rankChunks(question, chunks, limit) {
     // external controller accessories. This exception overrides the general
     // custom-plastic limit and student design/documentation requirements.
     const asksControllerAccessories = /controller|scuff|external accessory|controller accessory/i.test(question);
-    if (asksControllerAccessories && chunk.n === "2.2.4" && /controller accessories/i.test(chunk.text)) score += 180;
+    const chunkMentionsAccessoryException = /controller|accessor|scuff/i.test(
+      chunk.title + " " + chunk.subsection + " " + chunk.text
+    );
+    // Match the exception by its actual subject, not one exact phrase.
+    // Give it enough priority to outrank unrelated 2.2.4 paragraphs.
+    if (asksControllerAccessories && chunk.n === "2.2.4" && chunkMentionsAccessoryException) score += 1000;
     if (asksControllerAccessories && chunk.n === "2.2.2") score += 70;
 
     // Keep the custom-plastic rule in context for 3D-printing and assembly questions.
