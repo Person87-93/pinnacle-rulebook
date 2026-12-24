@@ -154,7 +154,7 @@ async function runAsk(testOnly=false){
     seenSources.add(key);
     return true;
    }).slice(0,12);
-   const cleanAnswer=data.answer.split(/\\n\\s*retrieval check\\b/i)[0].trim();
+   const cleanAnswer=data.answer.replace(/\n\s*retrieval check[\s\S]*$/i,"")[0].trim();
    const sourceNote=uniqueSources.length
     ?"\n\nretrieval check (manual context supplied to AI):\\n"+uniqueSources.map(s=>"• "+(s.mainSection||"rulebook")+" / "+(s.subsection||"general")+" / rule "+s.rule+(s.excerpt?"\\n  "+s.excerpt:"")).join("\n")
     :"\n\nretrieval check: no manual-section diagnostics were returned by the Worker.";
