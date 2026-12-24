@@ -239,7 +239,7 @@ function organizeManualChunks(chunks) {
 
     // Keep the original rule number, but split long rules into independently
     // retrievable paragraph-sized pieces so late exceptions are not truncated.
-    const paragraphs = String(chunk.text || "").split(/\\n+/).map((part) => part.trim()).filter(Boolean);
+    const paragraphs = String(chunk.text || "").split(/\n+/).map((part) => part.trim()).filter(Boolean);
     const pieces = [];
     for (const paragraph of paragraphs) {
       if (paragraph.length <= 2000) {
@@ -306,7 +306,7 @@ function extractManualChunks(html) {
       chunks.push({
         n: heading[1],
         title: cleanHtml(heading[2]),
-        text: text.slice(0, 6500)
+        text: text.slice(0, 12000)
       });
     }
   }
