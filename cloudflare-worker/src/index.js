@@ -37,10 +37,19 @@ export default {
           { role: "user", content: "QUESTION:\n" + question + "\n\nAVAILABLE RULE EXCERPTS:\n" + referenceText }
         ],
         max_completion_tokens: 700,
-        temperature: 0.1
+        temperature: 0.1,
+        chat_template_kwargs: { enable_thinking: false }
       });
-      const answer = result && (result.response || result.output_text) || "";
-      if (!answer) throw new Error("The model returned an empty answer.");
+      const answer = (
+        result?.choices?.[0]?.message?.content ??
+        result?.response ??
+        result?.output_text ??
+        ""
+      );
+      if (typeof answer !== "string" || !answer.trim()) {
+        const finishReason = result?.choices?.[0]?.finish_reason || "unknown";
+        throw new Error("The model returned no text (finish reason: " + finishReason + ").");
+      }
       return Response.json({ answer, model: MODEL }, { headers: cors });
     } catch (error) {
       return Response.json({ error: "The rule assistant could not complete that request. " + String(error && (error.message || error)).slice(0, 240) }, { status: 500, headers: cors });
