@@ -3,6 +3,7 @@ const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MANUAL_URL = "https://games.recf.org/achieve/3.0";
 const QA_URL = "https://games.recf.org/achieve/qa?status=answered";
 const CACHE_TTL = 60 * 60;
+const textCache = new Map();
 
 export default {
   async fetch(request, env) {
@@ -29,7 +30,7 @@ export default {
         fetchCachedText(MANUAL_URL),
         fetchCachedText(QA_URL)
       ]);
-      const manualChunks = manualResult.ok ? extractManualChunks(manualResult.text) : [];
+      const manualChunks = manualResult.ok ? [...extractManualChunks(manualResult.text), ...extractDefinitionChunks(manualResult.text)] : [];
       const qaEntries = qaResult.ok ? extractQaEntries(qaResult.text) : [];
       const retrievedManual = rankChunks(question, manualChunks, 8);
       const retrievedQa = rankChunks(question, qaEntries, 4);
@@ -122,19 +123,14 @@ export default {
 
 async function fetchCachedText(url) {
   try {
-    const cache = caches.default;
-    const key = new Request(url, { method: "GET" });
-    const cached = await cache.match(key);
-    if (cached) return { ok: true, text: await cached.text() };
+    const cached = textCache.get(url);
+    if (cached && cached.expires > Date.now()) return { ok: true, text: cached.text };
     const response = await fetch(url, {
       headers: { "User-Agent": "PinnaclePocket/1.1 rule-reference" }
     });
     if (!response.ok) return { ok: false, text: "" };
     const text = await response.text();
-    const cachedResponse = new Response(text, {
-      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=" + CACHE_TTL }
-    });
-    await cache.put(key, cachedResponse);
+    textCache.set(url, { text, expires: Date.now() + CACHE_TTL * 1000 });
     return { ok: true, text };
   } catch (error) {
     return { ok: false, text: "" };
@@ -197,6 +193,69 @@ function extractManualChunks(html) {
     }
   }
   return chunks;
+}
+
+
+function extractDefinitionChunks(html) {
+  // The manual's general and game-specific definitions are embedded in its Next.js data payload.
+  const payloadPattern = /self\.__next_f\.push\(\[1,("(?:\\.|[^"\\])*")\]\)/g;
+  const payloads = [];
+  let match;
+  while ((match = payloadPattern.exec(html)) !== null) {
+    try { payloads.push(JSON.parse(match[1])); } catch (error) {}
+  }
+  const source = payloads.join("\n");
+  const marker = '"definitions":{';
+  const markerIndex = source.indexOf(marker);
+  if (markerIndex < 0) return [];
+
+  const objectStart = markerIndex + '"definitions":'.length;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let objectEnd = -1;
+  for (let i = objectStart; i < source.length; i++) {
+    const char = source[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+    } else {
+      if (char === '"') inString = true;
+      else if (char === "{") depth++;
+      else if (char === "}") {
+        depth--;
+        if (depth === 0) { objectEnd = i + 1; break; }
+      }
+    }
+  }
+  if (objectEnd < 0) return [];
+
+  try {
+    const definitions = JSON.parse(source.slice(objectStart, objectEnd));
+    const all = [...(definitions.general || []), ...(definitions.gameSpecific || [])];
+    return all.map((definition) => ({
+      n: definition.label || "definition",
+      title: definition.term || "Definition",
+      text: flattenDefinitionText(definition.content)
+    })).filter((definition) => definition.text.length > 10);
+  } catch (error) {
+    return [];
+  }
+}
+
+function flattenDefinitionText(value) {
+  const parts = [];
+  function visit(item) {
+    if (!item) return;
+    if (Array.isArray(item)) { item.forEach(visit); return; }
+    if (typeof item === "object") {
+      if (typeof item.text === "string") parts.push(item.text);
+      for (const [key, child] of Object.entries(item)) if (key !== "text") visit(child);
+    }
+  }
+  visit(value);
+  return parts.join(" ").trim();
 }
 
 function extractQaEntries(html) {
